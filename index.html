@@ -299,6 +299,26 @@ const $ = (s, r=document) => r.querySelector(s);
 const $$ = (s, r=document) => [...r.querySelectorAll(s)];
 const hex = (n, w) => (n>>>0).toString(16).toUpperCase().padStart(w,'0');
 
+/* ─── BUS: broadcast key events up through parent (visualzx) ─── */
+const BUS = (() => {
+  const ID = 'kbd';
+  const listeners = new Map();
+  function send(t, data){
+    try { window.parent.postMessage({ t, data, from:ID }, '*'); } catch(_){}
+  }
+  function on(t, cb){ listeners.set(t, cb); }
+  window.addEventListener('message', e => {
+    const m = e.data;
+    if (!m || typeof m !== 'object' || !m.t || m.from === ID) return;
+    const cb = listeners.get(m.t);
+    if (cb) cb(m.data, m);
+  });
+  send('hello', { role:'keyboard · 8x5 matrix' });
+  return { send, on };
+})();
+/* Translate our display label (ENTER) to the short label the ULA matrix uses (ENT). */
+const normKey = k => (k === 'ENTER' ? 'ENT' : k);
+
 /* Spectrum keyboard: 40 keys arranged as 4 rows x 10 cols on the membrane,
    but matrix-scanned as 8 x 5 (row by address line, col by data line).
    Table: { main, kw (keyword top), sym (red-shifted), sh (CAPS-combination),
@@ -417,9 +437,13 @@ function press(k, on){
     state.pressed.add(kid);
     state.lastKey = kid;
     state.count++;
+    BUS.send('kbd.press', { key:normKey(kid) });
   } else {
+    if (!state.pressed.has(kid)) return;
     state.pressed.delete(kid);
+    BUS.send('kbd.release', { key:normKey(kid) });
   }
+  BUS.send('kbd.state', { pressed:[...state.pressed].map(normKey) });
   render();
 }
 
