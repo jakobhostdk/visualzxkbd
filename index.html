@@ -1,0 +1,511 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>VISUAL ZX KBD — PHOSPHOR LAB</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=VT323&family=Share+Tech+Mono&family=Major+Mono+Display&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#07100b; --bg-2:#0b1a12; --panel:#0d1a13; --panel-2:#112418;
+    --grid:rgba(60,180,120,.08);
+    --amber:#ffb000; --amber-dim:#a07000;
+    --phos:#4df28a; --phos-dim:#1f6b3a; --phos-hot:#c9ffde;
+    --cyan:#6ad2ff; --red:#ff4a4a; --magenta:#ff7adb;
+    --ink:#d9ffe6; --ink-dim:#6fa184;
+    --rule:#214a32; --scan:rgba(77,242,138,.035);
+
+    /* Spectrum rubber-key look */
+    --key-bg:#1a1a1a; --key-fg:#e8e6e2; --key-rim:#2a2a2a;
+  }
+  *{box-sizing:border-box}
+  html,body{height:100%}
+  body{margin:0;
+    background:radial-gradient(1200px 800px at 20% -10%, #0e2419 0%, var(--bg) 60%) fixed, var(--bg);
+    color:var(--ink); font-family:'Share Tech Mono', ui-monospace, monospace;
+    font-size:13px; letter-spacing:.02em; overflow:hidden; user-select:none}
+  body::before{content:""; position:fixed; inset:0; pointer-events:none; z-index:60;
+    background:repeating-linear-gradient(0deg, transparent 0 2px, var(--scan) 2px 3px),
+      radial-gradient(1200px 800px at 50% 50%, transparent 55%, rgba(0,0,0,.55) 100%);
+    mix-blend-mode:screen}
+
+  .app{display:grid; grid-template-rows:46px 1fr 28px; height:100%}
+  header.top{display:flex; align-items:center; gap:24px; padding:0 18px;
+    border-bottom:1px solid var(--rule);
+    background:linear-gradient(180deg, #0b1a13 0%, #091510 100%);
+    position:relative}
+  header.top::after{content:""; position:absolute; left:0; right:0; bottom:-1px; height:1px;
+    background:linear-gradient(90deg, transparent, var(--phos) 50%, transparent); opacity:.6}
+  .brand{font-family:'Major Mono Display', monospace;
+    color:var(--phos); text-shadow:0 0 12px rgba(77,242,138,.55);
+    font-size:18px; letter-spacing:.18em}
+  .brand .dot{color:var(--amber); text-shadow:0 0 10px rgba(255,176,0,.6)}
+  .meter{display:flex; align-items:baseline; gap:8px; color:var(--ink-dim);
+    font-size:11px; text-transform:uppercase; letter-spacing:.2em}
+  .meter b{font-family:'VT323', monospace; color:var(--amber);
+    font-size:20px; letter-spacing:.05em; text-shadow:0 0 8px rgba(255,176,0,.5);
+    min-width:4ch; text-align:right}
+  .meter.phos b{color:var(--phos); text-shadow:0 0 8px rgba(77,242,138,.6)}
+  .status-dot{width:8px; height:8px; border-radius:50%;
+    background:var(--phos); box-shadow:0 0 10px var(--phos);
+    animation:breathe 1.6s ease-in-out infinite}
+  @keyframes breathe{50%{opacity:.4}}
+  .spacer{flex:1}
+  .legend{font-size:10px; letter-spacing:.3em; color:var(--ink-dim); text-transform:uppercase}
+
+  main{display:grid; grid-template-columns:360px 1fr 320px; gap:1px;
+    background:var(--rule); min-height:0}
+  main > section{background:var(--panel); display:flex; flex-direction:column; min-height:0; position:relative}
+  .panel-head{display:flex; align-items:center; gap:10px; padding:10px 14px;
+    border-bottom:1px solid var(--rule);
+    background:linear-gradient(180deg, #0d1a13 0%, #0a1510 100%);
+    text-transform:uppercase; letter-spacing:.3em; font-size:10px; color:var(--phos)}
+  .panel-head .tag{font-family:'VT323', monospace;
+    background:var(--phos); color:#001609;
+    padding:1px 6px; letter-spacing:.1em; font-size:13px; text-shadow:none}
+  .panel-head .ghost{color:var(--ink-dim); letter-spacing:.2em; margin-left:auto}
+
+  /* LEFT · reference */
+  .left{overflow:auto}
+  .doc{padding:14px 16px; line-height:1.55}
+  .doc h3{font-family:'Major Mono Display', monospace; color:var(--phos);
+    font-size:11px; letter-spacing:.3em; margin:14px 0 8px;
+    text-shadow:0 0 8px rgba(77,242,138,.4)}
+  .doc h3:first-child{margin-top:0}
+  .doc p{color:var(--ink-dim); margin:6px 0; font-size:12px}
+  .doc .k{color:var(--amber); font-family:'VT323'; font-size:16px; letter-spacing:.05em}
+  .doc .m{color:var(--phos); font-family:'VT323'; font-size:16px}
+  .doc .c{color:var(--cyan); font-family:'VT323'; font-size:16px}
+  .doc .kv{display:grid; grid-template-columns:80px 1fr; gap:4px 10px; margin:4px 0}
+  .doc .kv > span:nth-child(odd){color:var(--phos-dim); font-size:10px;
+    letter-spacing:.3em; text-transform:uppercase; align-self:center}
+  .doc .kv > span:nth-child(even){color:var(--ink); font-family:'VT323'; font-size:14px}
+
+  /* CENTER · keyboard */
+  .center{display:flex; flex-direction:column}
+  .stage{flex:1; position:relative; display:flex; align-items:center; justify-content:center;
+    background:radial-gradient(ellipse 80% 60% at 50% 48%, #131614 0%, #080a09 70%), #080a09;
+    padding:30px; overflow:hidden}
+  .case{
+    position:relative;
+    padding:46px 40px 60px;
+    background:linear-gradient(180deg, #202020 0%, #121212 100%);
+    border:1px solid #1a1a1a;
+    border-radius:14px;
+    box-shadow:0 20px 50px rgba(0,0,0,.6),
+               inset 0 1px 0 rgba(255,255,255,.08),
+               inset 0 -4px 10px rgba(0,0,0,.6);
+  }
+  .case::before{content:""; position:absolute; left:0; right:0; top:14px;
+    height:4px; background:linear-gradient(90deg,
+      transparent 0 70%,
+      #D62816 70% 76%, #CCC82A 76% 82%, #00C525 82% 88%, #00C7C9 88% 94%,
+      transparent 94%)}
+  .case::after{content:"ZX Spectrum"; position:absolute; right:18px; bottom:18px;
+    font-family:'Major Mono Display', monospace; font-size:11px;
+    color:#CCC82A; letter-spacing:.2em; opacity:.85;
+    text-shadow:0 0 6px rgba(204,200,42,.4)}
+
+  .kbd-grid{display:grid; grid-template-columns:repeat(10, 68px); gap:8px 6px}
+
+  .key{
+    position:relative; height:70px; padding:4px 6px 6px;
+    background:linear-gradient(180deg, #1f1f1f 0%, #141414 100%);
+    border:1px solid #2a2a2a;
+    border-radius:6px;
+    box-shadow:
+      inset 0 1px 0 rgba(255,255,255,.08),
+      inset 0 -2px 0 rgba(0,0,0,.6),
+      0 2px 0 rgba(0,0,0,.5),
+      0 3px 6px rgba(0,0,0,.4);
+    cursor:pointer;
+    color:var(--key-fg);
+    font-family:'Share Tech Mono', monospace;
+    text-align:center;
+    transition:transform .05s ease-out, box-shadow .05s ease-out;
+    overflow:hidden;
+  }
+  .key:hover{outline:1px solid rgba(77,242,138,.2)}
+  .key:active, .key.pressed{
+    transform:translateY(2px);
+    box-shadow:
+      inset 0 1px 0 rgba(255,255,255,.04),
+      inset 0 2px 6px rgba(0,0,0,.6),
+      0 0 10px rgba(77,242,138,.4);
+    outline:1px solid var(--phos);
+  }
+
+  .key .main{display:block; font-size:22px; line-height:1; margin-top:8px;
+    color:#f0eee9; font-weight:bold; text-shadow:0 1px 0 rgba(0,0,0,.6)}
+  .key .num{position:absolute; top:3px; left:5px; font-size:10px;
+    color:#D433C7; letter-spacing:.05em}
+  .key .kw{position:absolute; top:3px; right:5px; font-size:8px;
+    color:#00C7C9; letter-spacing:.05em; max-width:48px; text-align:right; line-height:1}
+  .key .sym{position:absolute; bottom:4px; left:5px; font-size:9px;
+    color:#D62816; letter-spacing:.05em; max-width:40px; text-align:left; line-height:1}
+  .key .sh{position:absolute; bottom:4px; right:5px; font-size:9px;
+    color:#CCC82A; letter-spacing:.05em; max-width:34px; text-align:right; line-height:1}
+
+  .key.shift .main{color:#fff}
+  .key.caps, .key.sym-shift{background:linear-gradient(180deg, #2a1515 0%, #180808 100%);
+    border-color:#3a1818}
+  .key.caps .main, .key.sym-shift .main{color:#ff8a8a; font-size:14px; margin-top:12px}
+
+  .key.scan{outline:1px dashed rgba(77,242,138,.4); outline-offset:-2px}
+
+  /* RIGHT · state */
+  .right{overflow:auto}
+  .state-box{margin:12px; border:1px solid var(--rule); background:#081510}
+  .state-box .hdr{display:flex; justify-content:space-between; padding:6px 10px;
+    border-bottom:1px solid var(--rule); background:var(--panel-2);
+    font-size:9px; letter-spacing:.3em; text-transform:uppercase; color:var(--ink-dim)}
+  .state-box .hdr b{color:var(--phos); font-family:'VT323'; font-size:14px; letter-spacing:.05em}
+
+  .cards{padding:12px; display:grid; grid-template-columns:1fr 1fr; gap:8px}
+  .card{position:relative; background:#081510; border:1px solid var(--rule); padding:6px 8px 8px}
+  .card .lbl{font-size:9px; letter-spacing:.3em; text-transform:uppercase; color:var(--ink-dim)}
+  .card .val{font-family:'VT323'; font-size:20px; color:var(--phos);
+    text-shadow:0 0 10px rgba(77,242,138,.5); letter-spacing:.05em}
+  .card.amb .val{color:var(--amber); text-shadow:0 0 8px rgba(255,176,0,.5)}
+  .card.cya .val{color:var(--cyan); text-shadow:0 0 8px rgba(106,210,255,.45)}
+
+  /* matrix diagram */
+  .matrix{margin:12px; border:1px solid var(--rule); background:#061009; padding:10px 12px}
+  .matrix .hdr{font-size:9px; letter-spacing:.3em; text-transform:uppercase;
+    color:var(--ink-dim); margin-bottom:8px}
+  .mat{display:grid; grid-template-columns:40px repeat(5, 1fr); gap:3px;
+    font-family:'VT323'; font-size:13px; text-align:center}
+  .mat .h{color:var(--ink-dim); font-size:9px; letter-spacing:.15em;
+    text-transform:uppercase; padding:3px 2px}
+  .mat .row-l{color:var(--amber); padding:4px 4px; font-size:14px}
+  .mat .cell{padding:4px 2px; border:1px solid var(--rule); background:#0a1813;
+    color:var(--ink-dim)}
+  .mat .cell.press{color:#001609; background:var(--amber); font-weight:bold}
+  .mat .row.scan .row-l{color:var(--phos); text-shadow:0 0 6px rgba(77,242,138,.5)}
+  .mat .row.scan .cell{border-color:var(--phos-dim)}
+
+  footer{display:flex; align-items:center; gap:18px; padding:0 18px;
+    border-top:1px solid var(--rule); background:#060e09;
+    font-size:10px; letter-spacing:.25em; text-transform:uppercase; color:var(--ink-dim)}
+  footer b{color:var(--phos); font-family:'VT323'; font-size:14px; letter-spacing:.05em}
+
+  ::-webkit-scrollbar{width:8px; height:8px}
+  ::-webkit-scrollbar-track{background:#06100a}
+  ::-webkit-scrollbar-thumb{background:#1e3a28}
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="top">
+    <div class="brand">VISUAL<span class="dot"> · </span>ZX KBD</div>
+    <div class="meter"><span class="status-dot"></span><span id="statusText">LIVE</span></div>
+    <div class="meter">LAST <b id="lastKey">—</b></div>
+    <div class="meter">SCAN <b id="scanRow">0</b></div>
+    <div class="meter phos">IN &FE <b id="portIn">1F</b></div>
+    <div class="spacer"></div>
+    <div class="legend">◉ Sinclair ZX Spectrum · 40-key membrane · 1982</div>
+  </header>
+
+  <main>
+    <section class="left">
+      <div class="panel-head">
+        <span class="tag">01</span>
+        <span>REFERENCE · KEYBOARD</span>
+        <span class="ghost">8×5 MATRIX</span>
+      </div>
+      <div class="doc">
+        <h3>LAYOUT</h3>
+        <p>Rubber-key Spectrum: 40 keys arranged 4×10, scanned as an 8‑row
+           × 5‑column matrix. Each row is selected by pulling one of
+           <span class="k">A8–A15</span> low; reading port <span class="m">&FE</span>
+           returns the state of the five columns in bits <span class="m">0–4</span>
+           (0 = pressed).</p>
+
+        <h3>MULTI‑TOKENS</h3>
+        <p>Thanks to Sinclair's <span class="k">single‑key BASIC</span>, each key
+           carries up to five tokens depending on cursor mode:</p>
+        <div class="kv">
+          <span>main</span><span>unshifted letter</span>
+          <span>top</span><span>BASIC keyword (K-mode)</span>
+          <span>shift</span><span>SYMBOL SHIFT · red glyph</span>
+          <span>under</span><span>EXTENDED mode · magenta</span>
+          <span>sym</span><span>CAPS SHIFT / punctuation</span>
+        </div>
+
+        <h3>CAPS &amp; SYM SHIFT</h3>
+        <p><span class="k">CAPS SHIFT</span> is row 0 col 0.
+           <span class="k">SYM SHIFT</span> is row 7 col 1. Holding them
+           reshapes every other key.</p>
+
+        <h3>ROW ↔ ADDRESS</h3>
+        <div class="kv">
+          <span>A8</span><span>CAPS Z X C V</span>
+          <span>A9</span><span>A S D F G</span>
+          <span>A10</span><span>Q W E R T</span>
+          <span>A11</span><span>1 2 3 4 5</span>
+          <span>A12</span><span>0 9 8 7 6</span>
+          <span>A13</span><span>P O I U Y</span>
+          <span>A14</span><span>ENT L K J H</span>
+          <span>A15</span><span>SPC SYM M N B</span>
+        </div>
+      </div>
+    </section>
+
+    <section class="center">
+      <div class="panel-head">
+        <span class="tag">02</span>
+        <span>MEMBRANE · 40 KEYS</span>
+        <span class="ghost" id="phaseLabel">— READY —</span>
+      </div>
+      <div class="stage">
+        <div class="case">
+          <div class="kbd-grid" id="kbd"></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="right">
+      <div class="panel-head">
+        <span class="tag">03</span>
+        <span>STATE · SCAN</span>
+        <span class="ghost">LIVE</span>
+      </div>
+      <div class="cards">
+        <div class="card amb"><div class="lbl">last key</div><div class="val" id="cLast">—</div></div>
+        <div class="card"><div class="lbl">presses</div><div class="val" id="cCount">0</div></div>
+        <div class="card cya"><div class="lbl">scan row</div><div class="val" id="cRow">0</div></div>
+        <div class="card"><div class="lbl">address</div><div class="val" id="cAddr">A8</div></div>
+      </div>
+
+      <div class="matrix">
+        <div class="hdr">MATRIX · GREEN = CURRENT SCAN ROW</div>
+        <div class="mat" id="mat"></div>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <span>SYSTEM</span><b id="footSys">— keyboard —</b>
+    <span class="spacer" style="flex:1"></span>
+    <span>CAPS</span><b id="footCaps">—</b>
+    <span>SYM</span><b id="footSym">—</b>
+  </footer>
+</div>
+
+<script>
+const $ = (s, r=document) => r.querySelector(s);
+const $$ = (s, r=document) => [...r.querySelectorAll(s)];
+const hex = (n, w) => (n>>>0).toString(16).toUpperCase().padStart(w,'0');
+
+/* Spectrum keyboard: 40 keys arranged as 4 rows x 10 cols on the membrane,
+   but matrix-scanned as 8 x 5 (row by address line, col by data line).
+   Table: { main, kw (keyword top), sym (red-shifted), sh (CAPS-combination),
+   row (matrix row 0..7), col (matrix col 0..4) } */
+const KEYS = [
+  // top row 1-0
+  { main:'1', kw:'EDIT',  sym:'!',  sh:'BL/W',  row:3, col:0 },
+  { main:'2', kw:'CAPS L',sym:'@',  sh:'',      row:3, col:1 },
+  { main:'3', kw:'TRUE V',sym:'#',  sh:'',      row:3, col:2 },
+  { main:'4', kw:'INV V', sym:'$',  sh:'',      row:3, col:3 },
+  { main:'5', kw:'←',     sym:'%',  sh:'',      row:3, col:4 },
+  { main:'6', kw:'↓',     sym:'&',  sh:'',      row:4, col:4 },
+  { main:'7', kw:'↑',     sym:"'",  sh:'',      row:4, col:3 },
+  { main:'8', kw:'→',     sym:'(',  sh:'',      row:4, col:2 },
+  { main:'9', kw:'GRAPH', sym:')',  sh:'',      row:4, col:1 },
+  { main:'0', kw:'DEL',   sym:'_',  sh:'',      row:4, col:0 },
+  // second row Q-P
+  { main:'Q', kw:'PLOT',  sym:'<=', sh:'',      row:2, col:0 },
+  { main:'W', kw:'DRAW',  sym:'<>', sh:'',      row:2, col:1 },
+  { main:'E', kw:'REM',   sym:'>=', sh:'',      row:2, col:2 },
+  { main:'R', kw:'RUN',   sym:'<',  sh:'',      row:2, col:3 },
+  { main:'T', kw:'RAND',  sym:'>',  sh:'',      row:2, col:4 },
+  { main:'Y', kw:'RETURN',sym:'AND',sh:'',      row:5, col:4 },
+  { main:'U', kw:'IF',    sym:'OR', sh:'',      row:5, col:3 },
+  { main:'I', kw:'INPUT', sym:'AT', sh:'',      row:5, col:2 },
+  { main:'O', kw:'POKE',  sym:';',  sh:'',      row:5, col:1 },
+  { main:'P', kw:'PRINT', sym:'"',  sh:'',      row:5, col:0 },
+  // third row A-ENTER
+  { main:'A', kw:'NEW',   sym:'STOP',sh:'',     row:1, col:0 },
+  { main:'S', kw:'SAVE',  sym:'NOT', sh:'',     row:1, col:1 },
+  { main:'D', kw:'DIM',   sym:'STEP',sh:'',     row:1, col:2 },
+  { main:'F', kw:'FOR',   sym:'TO',  sh:'',     row:1, col:3 },
+  { main:'G', kw:'GOTO',  sym:'THEN',sh:'',     row:1, col:4 },
+  { main:'H', kw:'GOSUB', sym:'↑',   sh:'',     row:6, col:4 },
+  { main:'J', kw:'LOAD',  sym:'−',   sh:'',     row:6, col:3 },
+  { main:'K', kw:'LIST',  sym:'+',   sh:'',     row:6, col:2 },
+  { main:'L', kw:'LET',   sym:'=',   sh:'',     row:6, col:1 },
+  { main:'ENTER', kw:'',  sym:'',   sh:'',      row:6, col:0, kind:'shift' },
+  // fourth row CAPS-SPACE
+  { main:'CAPS', kw:'', sym:'', sh:'', row:0, col:0, kind:'caps' },
+  { main:'Z', kw:'COPY',  sym:':',   sh:'',     row:0, col:1 },
+  { main:'X', kw:'CLEAR', sym:'£',   sh:'',     row:0, col:2 },
+  { main:'C', kw:'CONT',  sym:'?',   sh:'',     row:0, col:3 },
+  { main:'V', kw:'CLS',   sym:'/',   sh:'',     row:0, col:4 },
+  { main:'B', kw:'BORDER',sym:'*',   sh:'',     row:7, col:4 },
+  { main:'N', kw:'NEXT',  sym:',',   sh:'',     row:7, col:3 },
+  { main:'M', kw:'PAUSE', sym:'.',   sh:'',     row:7, col:2 },
+  { main:'SYM', kw:'', sym:'', sh:'', row:7, col:1, kind:'sym-shift' },
+  { main:'SPC', kw:'', sym:'BREAK', sh:'', row:7, col:0, kind:'shift' },
+];
+
+const ROW_ADDR = ['A8','A9','A10','A11','A12','A13','A14','A15'];
+const MAT_LABELS = [
+  ['CAPS','Z','X','C','V'],
+  ['A','S','D','F','G'],
+  ['Q','W','E','R','T'],
+  ['1','2','3','4','5'],
+  ['0','9','8','7','6'],
+  ['P','O','I','U','Y'],
+  ['ENT','L','K','J','H'],
+  ['SPC','SYM','M','N','B'],
+];
+
+const state = {
+  pressed: new Set(),
+  scanRow: 0,
+  lastKey: '—',
+  count: 0,
+};
+
+/* ─── build the membrane ─── */
+function buildKbd(){
+  const grid = $('#kbd');
+  grid.innerHTML = '';
+  for (const k of KEYS){
+    const el = document.createElement('div');
+    el.className = 'key' + (k.kind ? ' ' + k.kind : '');
+    el.dataset.main = k.main;
+    el.innerHTML =
+      (k.kw ? `<span class="kw">${k.kw}</span>` : '') +
+      `<span class="main">${k.main}</span>` +
+      (k.sym ? `<span class="sym">${k.sym}</span>` : '') +
+      (k.sh ? `<span class="sh">${k.sh}</span>` : '');
+    el.addEventListener('pointerdown', e => { e.preventDefault(); press(k, true); });
+    el.addEventListener('pointerup', () => press(k, false));
+    el.addEventListener('pointercancel', () => press(k, false));
+    el.addEventListener('pointerleave', () => press(k, false));
+    grid.appendChild(el);
+  }
+}
+buildKbd();
+
+/* ─── build matrix ─── */
+function buildMat(){
+  const m = $('#mat');
+  m.innerHTML = '';
+  m.insertAdjacentHTML('beforeend',
+    '<div class="h">A_</div>' +
+    '<div class="h">b0</div><div class="h">b1</div><div class="h">b2</div><div class="h">b3</div><div class="h">b4</div>');
+  for (let r=0; r<8; r++){
+    m.insertAdjacentHTML('beforeend', `<div class="row-l" data-row="${r}">${ROW_ADDR[r]}</div>`);
+    for (let c=0; c<5; c++){
+      m.insertAdjacentHTML('beforeend',
+        `<div class="cell" data-row="${r}" data-col="${c}">${MAT_LABELS[r][c]}</div>`);
+    }
+  }
+  // wrap rows via contents trick: style via JS
+}
+buildMat();
+
+/* ─── interactions ─── */
+function press(k, on){
+  const kid = k.main;
+  if (on){
+    if (state.pressed.has(kid)) return;
+    state.pressed.add(kid);
+    state.lastKey = kid;
+    state.count++;
+  } else {
+    state.pressed.delete(kid);
+  }
+  render();
+}
+
+/* ─── keyboard mapping from physical keyboard ─── */
+function keyFromEvent(e){
+  const k = e.key;
+  if (k === ' ') return 'SPC';
+  if (k === 'Enter') return 'ENTER';
+  if (k === 'Shift') return 'CAPS';
+  if (k === 'Control' || k === 'Alt') return 'SYM';
+  if (/^[a-zA-Z]$/.test(k)) return k.toUpperCase();
+  if (/^[0-9]$/.test(k)) return k;
+  return null;
+}
+addEventListener('keydown', e => {
+  const name = keyFromEvent(e);
+  if (!name) return;
+  e.preventDefault();
+  const k = KEYS.find(k => k.main === name);
+  if (k) press(k, true);
+});
+addEventListener('keyup', e => {
+  const name = keyFromEvent(e);
+  if (!name) return;
+  const k = KEYS.find(k => k.main === name);
+  if (k) press(k, false);
+});
+
+/* ─── scan loop ─── */
+function scan(){
+  state.scanRow = (state.scanRow + 1) & 7;
+  render();
+}
+setInterval(scan, 120);
+
+/* ─── render ─── */
+function render(){
+  // key press highlight
+  $$('.key').forEach(el => {
+    el.classList.toggle('pressed', state.pressed.has(el.dataset.main));
+  });
+  // matrix cells
+  $$('.mat .cell').forEach(el => {
+    const r = Number(el.dataset.row), c = Number(el.dataset.col);
+    const k = KEYS.find(k => k.row === r && k.col === c);
+    el.classList.toggle('press', k && state.pressed.has(k.main));
+  });
+  // scan highlight row via inline styling
+  $$('.mat .row-l').forEach(el => {
+    const on = Number(el.dataset.row) === state.scanRow;
+    el.style.color = on ? 'var(--phos)' : '';
+    el.style.textShadow = on ? '0 0 6px rgba(77,242,138,.5)' : '';
+  });
+  // highlight current row cells via a scan class on their parent — we laid cells
+  // out directly in the grid, so mark cells of current scan row
+  $$('.mat .cell').forEach(el => {
+    const on = Number(el.dataset.row) === state.scanRow;
+    el.style.borderColor = on ? 'var(--phos-dim)' : '';
+  });
+
+  // compute IN $FE byte for the current scan row
+  let byte = 0x1F;
+  for (const k of KEYS){
+    if (k.row === state.scanRow && state.pressed.has(k.main)){
+      byte &= ~(1 << k.col);
+    }
+  }
+  byte |= 0xE0;
+
+  // header
+  $('#lastKey').textContent = state.lastKey;
+  $('#scanRow').textContent = state.scanRow;
+  $('#portIn').textContent = hex(byte, 2);
+  $('#phaseLabel').textContent = state.pressed.size ? '— PRESSED: ' + [...state.pressed].join(',') + ' —' : '— READY —';
+
+  // right cards
+  $('#cLast').textContent = state.lastKey;
+  $('#cCount').textContent = state.count;
+  $('#cRow').textContent = state.scanRow;
+  $('#cAddr').textContent = ROW_ADDR[state.scanRow];
+
+  // footer
+  $('#footCaps').textContent = state.pressed.has('CAPS') ? 'DOWN' : '—';
+  $('#footSym').textContent = state.pressed.has('SYM') ? 'DOWN' : '—';
+}
+render();
+</script>
+</body>
+</html>
