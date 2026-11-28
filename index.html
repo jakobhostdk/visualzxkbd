@@ -136,6 +136,18 @@
       0 0 10px rgba(77,242,138,.4);
     outline:1px solid var(--phos);
   }
+  .key.sticky{
+    outline:1px solid var(--amber);
+    box-shadow:
+      inset 0 1px 0 rgba(255,255,255,.04),
+      inset 0 2px 6px rgba(0,0,0,.4),
+      0 0 12px rgba(255,176,0,.55);
+    animation:stickyPulse 1.2s ease-in-out infinite;
+  }
+  @keyframes stickyPulse{50%{box-shadow:
+      inset 0 1px 0 rgba(255,255,255,.08),
+      inset 0 2px 6px rgba(0,0,0,.4),
+      0 0 18px rgba(255,176,0,.85)}}
 
   .key .main{display:block; font-size:22px; line-height:1; margin-top:8px;
     color:#f0eee9; font-weight:bold; text-shadow:0 1px 0 rgba(0,0,0,.6)}
@@ -417,10 +429,10 @@ function buildKbd(){
       `<span class="main">${k.main}</span>` +
       (k.sym ? `<span class="sym">${k.sym}</span>` : '') +
       (k.sh ? `<span class="sh">${k.sh}</span>` : '');
-    el.addEventListener('pointerdown', e => { e.preventDefault(); press(k, true); });
-    el.addEventListener('pointerup', () => press(k, false));
-    el.addEventListener('pointercancel', () => press(k, false));
-    el.addEventListener('pointerleave', () => press(k, false));
+    el.addEventListener('pointerdown', e => { e.preventDefault(); press(k, 'down'); });
+    el.addEventListener('pointerup', () => press(k, 'up'));
+    el.addEventListener('pointercancel', () => press(k, 'up'));
+    el.addEventListener('pointerleave', () => press(k, 'up'));
     grid.appendChild(el);
   }
 }
@@ -445,18 +457,50 @@ function buildMat(){
 buildMat();
 
 /* ─── interactions ─── */
-function press(k, on){
+// SYM SHIFT and CAPS SHIFT are modifier keys. With a single-pointer
+// mouse you can't physically hold them while clicking another key, so
+// we make them *sticky one-shots*: tap SYM, the key latches until you
+// tap a non-modifier (e.g. 'P' for '"'), at which point SYM releases
+// after the companion key. A second tap of SYM while latched clears it.
+const STICKY = new Set(['SYM', 'CAPS']);
+const stuck = new Set();
+
+function _press(kid){
+  if (state.pressed.has(kid)) return;
+  state.pressed.add(kid);
+  state.lastKey = kid;
+  state.count++;
+  BUS.send('kbd.press', { key:normKey(kid) });
+}
+function _release(kid){
+  if (!state.pressed.has(kid)) return;
+  state.pressed.delete(kid);
+  BUS.send('kbd.release', { key:normKey(kid) });
+}
+
+function press(k, edge){
   const kid = k.main;
-  if (on){
-    if (state.pressed.has(kid)) return;
-    state.pressed.add(kid);
-    state.lastKey = kid;
-    state.count++;
-    BUS.send('kbd.press', { key:normKey(kid) });
+  if (STICKY.has(kid)){
+    // Only act on pointerdown — ignore the matching pointerup.
+    if (edge !== 'down') return;
+    if (stuck.has(kid)){
+      stuck.delete(kid);
+      _release(kid);
+    } else {
+      stuck.add(kid);
+      _press(kid);
+    }
   } else {
-    if (!state.pressed.has(kid)) return;
-    state.pressed.delete(kid);
-    BUS.send('kbd.release', { key:normKey(kid) });
+    if (edge === 'down'){
+      _press(kid);
+    } else {
+      _release(kid);
+      // After a non-modifier release, consume any latched sticky modifiers.
+      for (const mod of [...stuck]){
+        stuck.delete(mod);
+        _release(mod);
+      }
+    }
   }
   BUS.send('kbd.state', { pressed:[...state.pressed].map(normKey) });
   render();
@@ -478,13 +522,21 @@ addEventListener('keydown', e => {
   if (!name) return;
   e.preventDefault();
   const k = KEYS.find(k => k.main === name);
-  if (k) press(k, true);
+  // Physical keys don't need stickiness — a real keyboard can hold
+  // modifiers. Treat them as direct press/release via the raw helpers.
+  if (!k) return;
+  if (STICKY.has(k.main)){ _press(k.main); stuck.add(k.main); render(); BUS.send('kbd.state', { pressed:[...state.pressed].map(normKey) }); }
+  else _press(k.main), BUS.send('kbd.state', { pressed:[...state.pressed].map(normKey) }), render();
 });
 addEventListener('keyup', e => {
   const name = keyFromEvent(e);
   if (!name) return;
   const k = KEYS.find(k => k.main === name);
-  if (k) press(k, false);
+  if (!k) return;
+  _release(k.main);
+  if (STICKY.has(k.main)) stuck.delete(k.main);
+  BUS.send('kbd.state', { pressed:[...state.pressed].map(normKey) });
+  render();
 });
 
 /* ─── scan loop ─── */
@@ -498,7 +550,9 @@ setInterval(scan, 120);
 function render(){
   // key press highlight
   $$('.key').forEach(el => {
-    el.classList.toggle('pressed', state.pressed.has(el.dataset.main));
+    const kid = el.dataset.main;
+    el.classList.toggle('pressed', state.pressed.has(kid) && !stuck.has(kid));
+    el.classList.toggle('sticky', stuck.has(kid));
   });
   // matrix cells
   $$('.mat .cell').forEach(el => {
