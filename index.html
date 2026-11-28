@@ -477,6 +477,45 @@ function _release(kid){
   state.pressed.delete(kid);
   BUS.send('kbd.release', { key:normKey(kid) });
 }
+function _sendState(){
+  BUS.send('kbd.state', { pressed:[...state.pressed].map(normKey) });
+}
+
+// While any key is held — including a latched sticky modifier — resend
+// kbd.state at 40 ms heartbeat. The Z80 maintains an 80 ms TTL per key;
+// without this heartbeat SYM would "expire" between the user tapping
+// SYM and tapping P, so SYM+P only worked within an 80 ms window.
+let _hbTimer = null;
+function _ensureHeartbeat(){
+  if (_hbTimer) return;
+  _hbTimer = setInterval(() => {
+    if (state.pressed.size === 0){
+      clearInterval(_hbTimer); _hbTimer = null;
+      return;
+    }
+    _sendState();
+  }, 40);
+}
+
+// Minimum wall-clock hold per non-modifier tap. Even if pointerup fires
+// 0 ms after pointerdown, the key stays "down" on the bus (and in our
+// state.pressed) for MIN_TAP_MS so the Z80 ROM's 50 Hz kbd scan sees
+// it. Latched modifiers release *with* the companion key.
+const MIN_TAP_MS = 80;
+const _pressedAt  = new Map();   // kid → wall-clock ms of pointerdown
+const _releaseT   = new Map();   // kid → setTimeout id
+
+function _scheduleRelease(kid, afterMs, andThen){
+  const prev = _releaseT.get(kid);
+  if (prev) clearTimeout(prev);
+  _releaseT.set(kid, setTimeout(() => {
+    _releaseT.delete(kid);
+    _release(kid);
+    if (andThen) andThen();
+    _sendState();
+    render();
+  }, afterMs));
+}
 
 function press(k, edge){
   const kid = k.main;
@@ -490,20 +529,36 @@ function press(k, edge){
       stuck.add(kid);
       _press(kid);
     }
-  } else {
-    if (edge === 'down'){
-      _press(kid);
-    } else {
-      _release(kid);
-      // After a non-modifier release, consume any latched sticky modifiers.
-      for (const mod of [...stuck]){
-        stuck.delete(mod);
-        _release(mod);
-      }
-    }
+    _sendState();
+    _ensureHeartbeat();
+    render();
+    return;
   }
-  BUS.send('kbd.state', { pressed:[...state.pressed].map(normKey) });
-  render();
+
+  if (edge === 'down'){
+    // Cancel any pending release — treat a fast re-tap as fresh.
+    const prev = _releaseT.get(kid);
+    if (prev){ clearTimeout(prev); _releaseT.delete(kid); }
+    _press(kid);
+    _pressedAt.set(kid, performance.now());
+    _sendState();
+    _ensureHeartbeat();
+    render();
+    return;
+  }
+
+  // Pointerup on a non-modifier: hold for the MIN_TAP_MS floor so the
+  // ROM's scan catches it, then release — and consume any latched
+  // sticky modifiers alongside the key.
+  const held = performance.now() - (_pressedAt.get(kid) || 0);
+  const remaining = Math.max(0, MIN_TAP_MS - held);
+  _pressedAt.delete(kid);
+  _scheduleRelease(kid, remaining, () => {
+    for (const mod of [...stuck]){
+      stuck.delete(mod);
+      _release(mod);
+    }
+  });
 }
 
 /* ─── keyboard mapping from physical keyboard ─── */
